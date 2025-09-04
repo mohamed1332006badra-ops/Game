@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>لعبة الذاكرة - محمد أحمد بدرة</title>
+  <style>
+    /* ---------- Reset & Base ---------- */
+    *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+    html,body{height:100%}
+    body{
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      direction:rtl;
+      color:#fff;
+      overflow:hidden;
+      transition:color .4s,background .4s;
+      background: #071029;
+    }
+
+    /* ---------- Animated Gradient Background (modern/professional) ---------- */
+    .bg{
+      position:fixed; inset:0; z-index:-3;
+      background: linear-gradient(0deg, #6a11cb 0%, #2575fc 25%, #4cd964 50%, #ff6b6b 75%);
+      background-size: 800% 800%;
+      animation: gradientMove 18s ease infinite;
+      filter: contrast(110%) saturate(110%);
+    }
+    @keyframes gradientMove{
+      0%{ background-position: 0% 50%; }
+      25%{ background-position: 50% 100%; }
+      50%{ background-position: 100% 50%; }
+      75%{ background-position: 50% 0%; }
+      100%{ background-position: 0% 50%; }
+    }
+
+    /* subtle floating shapes for depth */
+    .shape{ position:absolute; border-radius:40%; opacity:0.06; filter:blur(20px); z-index:-2; animation:float 20s ease-in-out infinite; }
+    .shape.s1{ width:420px; height:420px; left:4%; top:6%; background:#ffffff; animation-duration:26s; }
+    .shape.s2{ width:300px; height:300px; right:3%; bottom:10%; background:#000000; animation-duration:30s; }
+    @keyframes float{ 0%{ transform:translateY(0) } 50%{ transform:translateY(-30px) } 100%{ transform:translateY(0) } }
+
+    /* ---------- Wrapper & Panel ---------- */
+    .wrapper{ width:min(1000px,96%); margin:32px; position:relative; z-index:2; }
+    .panel{ background:rgba(255,255,255,0.06); backdrop-filter:blur(10px); border-radius:16px; padding:20px; box-shadow:0 12px 40px rgba(0,0,0,.35); transition:background .4s,color .4s; color:inherit; }
+    body.light .panel{ background:rgba(0,0,0,0.04); color:#111 }
+
+    /* ---------- Header & Player Name ---------- */
+    .header{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+    .title{ display:flex; gap:12px; align-items:center; }
+    h1{ font-size:1.5rem; letter-spacing:.4px; margin-bottom:2px; animation:fadeDown .9s; }
+    @keyframes fadeDown{ from{opacity:0; transform:translateY(-8px)} to{opacity:1; transform:translateY(0)} }
+    .player-name{ font-weight:800; padding:8px 12px; border-radius:999px; background:linear-gradient(90deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02)); box-shadow:0 6px 20px rgba(0,0,0,.12); animation:nameIn 1s cubic-bezier(.2,.9,.3,1); display:inline-block; }
+    @keyframes nameIn{ 0%{opacity:0;transform:translateY(-18px) scale(.96);filter:blur(6px)}60%{opacity:1;transform:translateY(6px) scale(1.03)}100%{transform:translateY(0) scale(1)} }
+
+    /* ---------- Top Controls ---------- */
+    .top-controls{ display:flex; gap:8px; align-items:center; }
+    .btn{ border:none; padding:8px 12px; border-radius:10px; font-weight:700; background:rgba(255,255,255,0.06); color:inherit; transition:transform .12s ease, opacity .12s; }
+    .btn:active{ transform:translateY(1px) }
+    .btn.primary{ background:#4cd964; color:#fff }
+    .btn.danger{ background:#ff6b6b; color:#fff }
+    .btn.ghost{ background:transparent; border:1px solid rgba(255,255,255,0.06) }
+
+    /* ---------- Game Info ---------- */
+    .game-info{ display:flex; gap:12px; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; }
+    .info{ background:rgba(0,0,0,0.14); padding:10px 14px; border-radius:10px; min-width:120px; text-align:center; }
+    body.light .info{ background:rgba(0,0,0,0.06); color:#111 }
+    .info small{ display:block; opacity:.85; font-size:12px; margin-bottom:6px }
+    .info strong{ font-size:1.05rem; display:block }
+
+    /* ---------- Board & Cards ---------- */
+    .game-board{ display:grid; gap:12px; margin-bottom:12px; justify-items:stretch; }
+    .game-board.cols-4{ grid-template-columns:repeat(4,1fr) }
+    .game-board.cols-5{ grid-template-columns:repeat(5,1fr) }
+    .game-board.cols-6{ grid-template-columns:repeat(6,1fr) }
+
+    .card{ position:relative; height:120px; perspective:1000px; cursor:pointer; user-select:none; border-radius:12px; will-change:transform,opacity; transform-origin:center; }
+    .card-inner{ position:absolute; inset:0; transition:transform .5s cubic-bezier(.2,.9,.3,1); transform-style:preserve-3d; border-radius:12px; }
+    .card.flipped .card-inner{ transform:rotateY(180deg); }
+    .card-face{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; backface-visibility:hidden; border-radius:12px; font-size:2.4rem; }
+    .card-back{ background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02)); color:#fff; font-size:1.6rem; box-shadow:inset 0 -6px 14px rgba(0,0,0,0.18) }
+    .card-front{ background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(0,0,0,0.12)); transform:rotateY(180deg); color:#fff; box-shadow:0 6px 16px rgba(0,0,0,0.25) }
+    body.light .card-back{ background:#fff; color:#111 }
+    body.light .card-front{ background:#fff; color:#111 }
+
+    .card.matched .card-front{ box-shadow:0 8px 26px rgba(76,217,100,.16); animation:popMatched .45s }
+    @keyframes popMatched{ 0%{transform:scale(.98)} 50%{transform:scale(1.03)} 100%{transform:scale(1)} }
+    .card.wrong .card-inner{ animation:shake .42s }
+    @keyframes shake{ 0%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} 100%{transform:translateX(0)} }
+
+    /* entrance animation (staggered via JS) */
+    .card.enter{ opacity:0; transform:scale(.9) translateY(-12px) }
+    .card.enter.show{ animation:cardIn .55s cubic-bezier(.2,.85,.25,1) forwards }
+    @keyframes cardIn{ to{ opacity:1; transform:scale(1) translateY(0) } }
+
+    /* ---------- Win Modal ---------- */
+    .win-overlay{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.6); z-index:60 }
+    .win-card{ width:min(520px,94%); background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02)); border-radius:14px; padding:18px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.45) }
+    body.light .win-card{ background:linear-gradient(180deg,rgba(0,0,0,0.03),rgba(0,0,0,0.01)) }
+    .stars{ font-size:1.6rem; color:gold; margin:8px 0 }
+
+    /* ---------- Start Screen ---------- */
+    .start-screen{ min-height:72vh; display:flex; align-items:center; justify-content:center; padding:18px }
+    .start-card{ width:min(820px,96%); background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02)); padding:26px; border-radius:14px; text-align:center; box-shadow:0 12px 36px rgba(0,0,0,.35) }
+    .diffs{ display:flex; gap:12px; justify-content:center; margin-top:12px; flex-wrap:wrap }
+    .diff-btn{ background:rgba(255,255,255,0.08); padding:10px 16px; border-radius:12px; cursor:pointer; font-weight:800 }
+    .diff-btn:hover{ transform:translateY(-4px) }
+
+    /* ---------- Settings ---------- */
+    .select, .input{ padding:8px; border-radius:10px; border:1px solid rgba(255,255,255,0.06); background:transparent; color:inherit }
+
+    /* ---------- Responsive ---------- */
+    @media(max-width:880px){ .card{ height:96px } .card-face{ font-size:2rem } }
+    @media(max-width:520px){ .card{ height:82px } .card-face{ font-size:1.6rem } .player-name{ font-size:.95rem; padding:6px 10px } }
+
+    /* ---------- Light mode tweak ---------- */
+    body.light{ color:#111 }
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="shape s1"></div>
+  <div class="shape s2"></div>
+
+  <div class="wrapper">
+    <!-- START SCREEN -->
+    <div id="start-screen" class="start-screen">
+      <div class="start-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div style="text-align:right">
+            <h1>🎮 لعبة الذاكرة</h1>
+            <div class="player-name">محمد أحمد بدرة</div>
+            <p style="opacity:.9;margin-top:8px">اختر مستوى الصعوبة، ثم ابدأ. تقدر تغيّر الإعدادات قبل اللعب.</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button id="theme-toggle-start" class="btn">🌗 وضع</button>
+          </div>
+        </div>
+
+        <div style="margin-top:18px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+          <div style="display:flex;gap:8px;align-items:center" >
+            <label style="font-weight:700;margin-left:6px">سرعة الانيميشن</label>
+            <select id="speed-select" class="select">
+              <option value="fast">سريع</option>
+              <option value="normal" selected>عادي</option>
+              <option value="slow">بطيء</option>
+            </select>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center">
+            <label style="font-weight:700;margin-left:6px">ثيم</label>
+            <select id="theme-select" class="select">
+              <option value="fruits" selected>فواكه</option>
+              <option value="animals">حيوانات</option>
+              <option value="icons">رموز</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="diffs" style="margin-top:18px">
+          <button class="diff-btn" data-level="easy">سهل — 6 أزواج</button>
+          <button class="diff-btn" data-level="medium">متوسط — 8 أزواج</button>
+          <button class="diff-btn" data-level="hard">صعب — 12 زوج</button>
+        </div>
+
+        <div style="margin-top:12px;font-size:12px;opacity:.9">ملاحظة: زر المشاركة يعمل على المتصفحات التي تدعم Web Share API.</div>
+      </div>
+    </div>
+
+    <!-- GAME PANEL -->
+    <div id="game-panel" class="panel" style="display:none">
+      <div class="header">
+        <div class="title">
+          <div>
+            <h1>لعبة الذاكرة</h1>
+            <div style="font-size:.85rem;opacity:.9;margin-top:6px">مرحبا بك، <span class="player-name">محمد أحمد بدرة</span></div>
+          </div>
+        </div>
+
+        <div class="top-controls">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button id="theme-toggle" class="btn">🌗 تبديل الوضع</button>
+            <button id="reset-btn" class="btn danger">🔁 إعادة</button>
+            <button id="share-btn" class="btn">🔗 مشاركة</button>
+            <button id="copy-btn" class="btn ghost">📋 نسخ النتيجة</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-info">
+        <div class="info">
+          <small>⏱ الوقت</small>
+          <strong id="timer">00:00</strong>
+        </div>
+        <div class="info">
+          <small>🔄 التحركات</small>
+          <strong id="moves">0</strong>
+        </div>
+        <div class="info">
+          <small>🃏 الأزواج</small>
+          <strong id="pairs">0/8</strong>
+        </div>
+        <div class="info">
+          <small>🏆 أفضل نتيجة</small>
+          <strong id="best-score">-</strong>
+        </div>
+      </div>
+
+      <div id="game-board" class="game-board cols-4"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;gap:8px;align-items:center">
+          <label style="font-weight:700;margin-left:6px">سرعة الانيميشن</label>
+          <select id="speed-select-2" class="select">
+            <option value="fast">سريع</option>
+            <option value="normal" selected>عادي</option>
+            <option value="slow">بطيء</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center">
+          <label style="font-weight:700;margin-left:6px">ثيم</label>
+          <select id="theme-select-2" class="select">
+            <option value="fruits" selected>فواكه</option>
+            <option value="animals">حيوانات</option>
+            <option value="icons">رموز</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="to-start" class="btn primary">🏠 العودة للشاشة الرئيسية</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;font-size:12px;opacity:.85">إحصائيات: <span id="stats-text">لم يتم اللعب بعد</span></div>
+    </div>
+  </div>
+
+  <!-- WIN OVERLAY -->
+  <div id="win-overlay" class="win-overlay">
+    <div class="win-card">
+      <h2>🎉 مبروك يا محمد أحمد بدرة!</h2>
+      <div class="stars" id="stars">⭐⭐⭐</div>
+      <p>عدد التحركات: <strong id="final-moves">0</strong></p>
+      <p>الوقت المستغرق: <strong id="final-time">00:00</strong></p>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px">
+        <button id="play-again" class="btn primary">العب مرة أخرى</button>
+        <button id="close-win" class="btn danger">اغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sounds -->
+  <audio id="s-flip" src="https://www.soundjay.com/buttons/sounds/button-16.mp3" preload="auto"></audio>
+  <audio id="s-match" src="https://www.soundjay.com/buttons/sounds/button-09.mp3" preload="auto"></audio>
+  <audio id="s-win" src="https://www.soundjay.com/human/sounds/applause-8.mp3" preload="auto"></audio>
+
+  <script>
+    /* ---------- State & Constants ---------- */
+    const THEMES = {
+      fruits: ['🍎','🍌','🍒','🍇','🍊','🍑','🍓','🥝','🍍','🥥','🥭','🍉'],
+      animals: ['🐶','🐱','🐭','🐼','🐸','🦊','🐮','🐵','🐷','🐔','🦁','🐨'],
+      icons:  ['⭐','⚡','🎵','🔥','💎','🔔','🎲','🔑','📌','🎯','🧩','🚀']
+    };
+
+    let totalPairs = 8;
+    let deck = [];
+    let flipped = [];
+    let moves = 0;
+    let matched = 0;
+    let timer = null;
+    let seconds = 0;
+    let started = false;
+    let speed = localStorage.getItem('mem_speed') || 'normal';
+    let chosenTheme = localStorage.getItem('mem_theme') || 'fruits';
+    let bestKey = 'memory_game_best_final';
+    let statsKey = 'memory_game_stats_final';
+    let bestObj = JSON.parse(localStorage.getItem(bestKey) || 'null');
+    let statsObj = JSON.parse(localStorage.getItem(statsKey) || 'null') || {plays:0, totalTime:0, bestTime:null};
+    const THEME_KEY = 'memory_game_theme_final';
+    const SPEED_KEY = 'memory_game_speed_final';
+    const initialTheme = localStorage.getItem('memory_game_display_theme') || 'dark';
+    if(initialTheme === 'light') document.body.classList.add('light');
+
+    /* ---------- Elements ---------- */
+    const startScreen = document.getElementById('start-screen');
+    const gamePanel = document.getElementById('game-panel');
+    const boardEl = document.getElementById('game-board');
+    const timerEl = document.getElementById('timer');
+    const movesEl = document.getElementById('moves');
+    const pairsEl = document.getElementById('pairs');
+    const bestEl = document.getElementById('best-score');
+    const statsText = document.getElementById('stats-text');
+
+    const sFlip = document.getElementById('s-flip');
+    const sMatch = document.getElementById('s-match');
+    const sWin = document.getElementById('s-win');
+
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeToggleStart = document.getElementById('theme-toggle-start');
+    const diffBtns = document.querySelectorAll('.diff-btn');
+    const speedSelects = [document.getElementById('speed-select'), document.getElementById('speed-select-2')];
+    const themeSelects = [document.getElementById('theme-select'), document.getElementById('theme-select-2')];
+
+    const shareBtn = document.getElementById('share-btn');
+    const copyBtn = document.getElementById('copy-btn');
+
+    /* ---------- Init UI Values ---------- */
+    speedSelects.forEach(s=>{ if(s) s.value = localStorage.getItem(SPEED_KEY) || speed });
+    themeSelects.forEach(t=>{ if(t) t.value = localStorage.getItem(THEME_KEY) || chosenTheme });
+    updateBestDisplay();
+    updateStatsDisplay();
+
+    /* ---------- Helpers ---------- */
+    function formatTime(sec){ const m=Math.floor(sec/60), s=sec%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` }
+    function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a }
+    function updateBestDisplay(){ if(!bestObj) bestEl.textContent='-'; else bestEl.textContent = `${bestObj.moves} / ${formatTime(bestObj.time)}` }
+    function updateStatsDisplay(){
+      if(!statsObj || statsObj.plays===0) statsText.textContent = 'لم يتم اللعب بعد';
+      else {
+        const avg = Math.round(statsObj.totalTime / statsObj.plays);
+        statsText.textContent = `إجمالي مرات اللعب: ${statsObj.plays} — متوسط الوقت: ${formatTime(avg)}${statsObj.bestTime ? ' — أسرع وقت: '+formatTime(statsObj.bestTime):''}`;
+      }
+    }
+
+    /* ---------- Theme & Speed Handlers ---------- */
+    [themeToggle, themeToggleStart].forEach(btn => { if(btn) btn.addEventListener('click', toggleTheme) });
+    function toggleTheme(){ document.body.classList.toggle('light'); const t = document.body.classList.contains('light') ? 'light' : 'dark'; localStorage.setItem('memory_game_display_theme', t); }
+
+    diffBtns.forEach(b=>b.addEventListener('click', ()=>{
+      const lvl = b.dataset.level;
+      if(lvl==='easy') totalPairs=6;
+      else if(lvl==='medium') totalPairs=8;
+      else totalPairs=12;
+      openGame();
+    }));
+
+    speedSelects.forEach(s=>{ if(!s) return; s.addEventListener('change', (e)=>{ speed = e.target.value; localStorage.setItem(SPEED_KEY, speed); speedSelects.forEach(x=>x.value=speed); }) });
+    themeSelects.forEach(t=>{ if(!t) return; t.addEventListener('change', (e)=>{ chosenTheme = e.target.value; localStorage.setItem(THEME_KEY, chosenTheme); themeSelects.forEach(x=>x.value=chosenTheme); }) });
+
+    document.getElementById('to-start').addEventListener('click', ()=> { stopTimer(); gamePanel.style.display='none'; startScreen.style.display='flex' });
+
+    /* ---------- Game Flow ---------- */
+    function openGame(){ startScreen.style.display='none'; gamePanel.style.display='block'; initGame(); }
+
+    function initGame(){
+      stopTimer();
+      seconds=0; timerEl.textContent='00:00';
+      moves=0; movesEl.textContent='0';
+      matched=0; pairsEl.textContent = `0/${totalPairs}`;
+      flipped=[]; boardEl.innerHTML=''; started=false;
+
+      const speedMap = { fast: .8, normal: 1, slow: 1.4 };
+      const mult = speedMap[ localStorage.getItem(SPEED_KEY) || speed ] || 1;
+
+      const themeKey = localStorage.getItem(THEME_KEY) || chosenTheme;
+      const pool = (THEMES[themeKey] || THEMES['fruits']).slice(0, totalPairs);
+      deck = shuffle([...pool, ...pool]);
+
+      if(totalPairs<=6) boardEl.className='game-board cols-4';
+      else if(totalPairs===8) boardEl.className='game-board cols-4';
+      else if(totalPairs===10) boardEl.className='game-board cols-5';
+      else boardEl.className='game-board cols-6';
+
+      deck.forEach((sym,i)=>{
+        const card = document.createElement('div');
+        card.className = 'card enter';
+        card.dataset.symbol = sym;
+        const delay = i * 45 * mult;
+        card.style.animationDelay = delay + 'ms';
+        card.innerHTML = `
+          <div class="card-inner" style="transition-duration:${0.5*mult}s">
+            <div class="card-face card-front">${sym}</div>
+            <div class="card-face card-back">❓</div>
+          </div>`;
+        card.addEventListener('click', ()=> onCardClick(card));
+        boardEl.appendChild(card);
+        setTimeout(()=> card.classList.add('show'), delay);
+      });
+
+      bestObj = JSON.parse(localStorage.getItem(bestKey) || 'null');
+      statsObj = JSON.parse(localStorage.getItem(statsKey) || 'null') || {plays:0,totalTime:0,bestTime:null};
+      updateBestDisplay(); updateStatsDisplay();
+    }
+
+    /* ---------- Card Interaction ---------- */
+    function onCardClick(card){
+      if(card.classList.contains('flipped') || card.classList.contains('matched')) return;
+      if(flipped.length === 2) return;
+      if(!started){ startTimer(); started=true; }
+
+      card.classList.add('flipped');
+      sFlip.currentTime = 0; sFlip.play();
+      flipped.push(card);
+
+      if(flipped.length === 2){
+        moves++; movesEl.textContent = moves;
+        setTimeout(checkMatch, (localStorage.getItem(SPEED_KEY) === 'slow') ? 800 : 600);
+      }
+    }
+
+    function checkMatch(){
+      if(flipped.length < 2) return;
+      const [a,b] = flipped;
+      const sA = a.dataset.symbol, sB = b.dataset.symbol;
+      if(sA === sB){
+        a.classList.add('matched'); b.classList.add('matched');
+        sMatch.currentTime = 0; sMatch.play();
+        matched++; pairsEl.textContent = `${matched}/${totalPairs}`;
+        if(matched === totalPairs) setTimeout(winGame, 420);
+      } else {
+        a.classList.add('wrong'); b.classList.add('wrong');
+        setTimeout(()=>{ a.classList.remove('flipped','wrong'); b.classList.remove('flipped','wrong'); }, 420);
+      }
+      flipped = [];
+    }
+
+    /* ---------- Timer ---------- */
+    function startTimer(){ clearInterval(timer); timer = setInterval(()=>{ seconds++; timerEl.textContent = formatTime(seconds); }, 1000); }
+    function stopTimer(){ clearInterval(timer); timer=null; }
+
+    /* ---------- Win / Save ---------- */
+    function winGame(){
+      stopTimer();
+      sWin.currentTime = 0; sWin.play();
+      document.getElementById('final-moves').textContent = moves;
+      document.getElementById('final-time').textContent = formatTime(seconds);
+      document.getElementById('stars').textContent = calcStars();
+
+      statsObj.plays = (statsObj.plays||0) + 1;
+      statsObj.totalTime = (statsObj.totalTime||0) + seconds;
+      statsObj.bestTime = (!statsObj.bestTime || seconds < statsObj.bestTime) ? seconds : statsObj.bestTime;
+      localStorage.setItem(statsKey, JSON.stringify(statsObj));
+      updateStatsDisplay();
+
+      const prev = JSON.parse(localStorage.getItem(bestKey) || 'null');
+      let isBest = false;
+      if(!prev) isBest = true;
+      else if(moves < prev.moves) isBest = true;
+      else if(moves === prev.moves && seconds < prev.time) isBest = true;
+      if(isBest){
+        const newBest = { moves: moves, time: seconds, date: new Date().toISOString() };
+        localStorage.setItem(bestKey, JSON.stringify(newBest));
+        bestObj = newBest;
+        updateBestDisplay();
+      }
+
+      document.getElementById('win-overlay').style.display = 'flex';
+    }
+    function calcStars(){ if(moves <= totalPairs*2) return '⭐⭐⭐'; if(moves <= totalPairs*3) return '⭐⭐'; return '⭐'; }
+
+    /* ---------- Share / Copy ---------- */
+    const shareBtnEl = document.getElementById('share-btn');
+    const copyBtnEl = document.getElementById('copy-btn');
+    shareBtnEl.addEventListener('click', async ()=>{
+      const text = `لقد أنهيت لعبة الذاكرة — التحركات: ${moves}، الوقت: ${formatTime(seconds)} — بواسطة محمد أحمد بدرة`;
+      if(navigator.share){ try{ await navigator.share({ title:'نتيجتي في لعبة الذاكرة', text }); } catch(e){ alert('المشاركة لم تكتمل'); } }
+      else { try{ await navigator.clipboard.writeText(text); alert('تم نسخ النتيجة للحافظة'); } catch(e){ alert('المشاركة غير مدعومة'); } }
+    });
+    copyBtnEl.addEventListener('click', async ()=>{
+      const text = `نتيجتي في لعبة الذاكرة — تحركات: ${moves}، وقت: ${formatTime(seconds)} — محمد أحمد بدرة`;
+      try{ await navigator.clipboard.writeText(text); alert('تم نسخ النتيجة للحافظة'); } catch(e){ alert('فشل النسخ'); }
+    });
+
+    /* ---------- Buttons ---------- */
+    document.getElementById('reset-btn').addEventListener('click', ()=> initGame());
+    document.getElementById('play-again').addEventListener('click', ()=> { document.getElementById('win-overlay').style.display='none'; initGame(); });
+    document.getElementById('close-win').addEventListener('click', ()=> { document.getElementById('win-overlay').style.display='none'; });
+
+    /* ---------- preload sounds ---------- */
+    [sFlip,sMatch,sWin].forEach(a=>{ a.volume = 0.9; try{ a.load() }catch(e){} });
+
+    /* ---------- initial show ---------- */
+    startScreen.style.display = 'flex';
+    gamePanel.style.display = 'none';
+    document.getElementById('win-overlay').style.display = 'none';
+
+    /* ---------- persist UI selects on load ---------- */
+    document.addEventListener('DOMContentLoaded', ()=>{
+      const savedSpeed = localStorage.getItem(SPEED_KEY) || speed;
+      speedSelects.forEach(s=>{ if(s) s.value = savedSpeed; });
+      const savedTheme = localStorage.getItem(THEME_KEY) || chosenTheme;
+      themeSelects.forEach(t=>{ if(t) t.value = savedTheme; });
+    });
+
+    /* ---------- keyboard shortcuts ---------- */
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'r') initGame();
+      if(e.key === 'Escape') document.getElementById('win-overlay').style.display='none';
+      if(e.key === 'Enter' && startScreen.style.display !== 'none'){ totalPairs = 8; openGame(); }
+    });
+  </script>
+</body>
+</html>
